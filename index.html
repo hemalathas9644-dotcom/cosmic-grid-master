@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Cosmic Grid Master 🚀</title>
+    <style>
+        body { 
+            font-family: 'Segoe UI', sans-serif; 
+            text-align: center; 
+            background: radial-gradient(circle, #1e293b, #0f172a); 
+            color: #e2e8f0; 
+            margin: 0; padding: 10px;
+            touch-action: manipulation;
+            overflow-x: hidden;
+        }
+        h1 { color: #38bdf8; text-shadow: 0 0 10px #38bdf8; margin: 10px 0; font-size: 24px; }
+        
+        .score-board { font-size: 18px; color: #fbbf24; margin-bottom: 5px; font-weight: bold; }
+        #timer { color: #f43f5e; }
+
+        .milestones {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 10px;
+            padding: 8px;
+            margin: 10px auto;
+            max-width: 280px;
+            font-size: 13px;
+            border: 1px dashed #38bdf8;
+            display: flex;
+            justify-content: space-around;
+        }
+        .milestone-item { opacity: 0.4; transition: 0.3s; }
+        .reached { opacity: 1; color: #fbbf24; transform: scale(1.1); text-shadow: 0 0 8px #fbbf24; }
+
+        .grid { 
+            display: grid; grid-template-columns: repeat(3, 85px); gap: 10px; 
+            justify-content: center; margin: 15px auto; 
+            position: relative; min-height: 280px; align-items: center;
+        }
+        .box { 
+            width: 85px; height: 85px; 
+            background: rgba(30, 41, 59, 0.9); 
+            display: flex; align-items: center; justify-content: center; 
+            font-size: 28px; border-radius: 12px; cursor: pointer; 
+            transition: 0.1s; border: 2px solid #38bdf8;
+            box-shadow: 0 0 5px #38bdf8;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .box:active { background: #38bdf8; color: #0f172a; transform: scale(0.9); }
+        
+        .bonus-text {
+            position: absolute; font-weight: bold; font-size: 22px;
+            animation: flyUp 0.8s ease-out forwards; pointer-events: none;
+            left: 50%; z-index: 100;
+        }
+        @keyframes flyUp {
+            0% { opacity: 0; transform: translate(-50%, 0); }
+            50% { opacity: 1; }
+            100% { opacity: 0; transform: translate(-50%, -80px); }
+        }
+
+        .controls { margin-top: 15px; padding-bottom: 20px; }
+        button { 
+            padding: 15px 30px; font-size: 18px; background: #38bdf8; 
+            border: none; border-radius: 50px; cursor: pointer; 
+            font-weight: bold; color: #0f172a; margin: 5px;
+            box-shadow: 0 0 15px rgba(56, 189, 248, 0.4);
+            display: inline-block;
+        }
+        #share-btn { background: #22c55e; color: white; display: none; }
+    </style>
+</head>
+<body>
+    <h1>Cosmic Grid Master 🚀</h1>
+    
+    <div class="score-board">
+        ✨ Score: <span id="score">0</span> | ⏳ <span id="timer">10</span>s<br>
+        🏆 Best: <span id="high-score">0</span>
+    </div>
+
+    <div class="milestones">
+        <div id="m1" class="milestone-item">⭐ 10</div>
+        <div id="m2" class="milestone-item">🚀 20</div>
+        <div id="m3" class="milestone-item">👑 30</div>
+    </div>
+    
+    <div class="grid" id="game-grid">
+        <p style="grid-column: span 3;">Ready for Launch?</p>
+    </div>
+
+    <div class="controls">
+        <button id="start-btn">Launch Game 🚀</button>
+        <button id="share-btn">Share Score 🟢</button>
+    </div>
+
+    <script>
+        let score = 0, timeLeft = 10, expectedNum = 1, timerInterval;
+        let highScore = localStorage.getItem('cosmicHighScore') || 0;
+        
+        const grid = document.getElementById('game-grid');
+        const shareBtn = document.getElementById('share-btn');
+        const startBtn = document.getElementById('start-btn');
+        const timerDisplay = document.getElementById('timer');
+        const scoreDisplay = document.getElementById('score');
+        const highScoreDisplay = document.getElementById('high-score');
+
+        highScoreDisplay.innerText = highScore;
+
+        // Button Click Listeners (Corrected Way)
+        startBtn.addEventListener('click', startGame);
+        shareBtn.addEventListener('click', shareScore);
+
+        function playSound(freq) {
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(freq, ctx.currentTime);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start();
+                gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.1);
+                osc.stop(ctx.currentTime + 0.1);
+            } catch(e) {}
+        }
+
+        function showBonusEffect(text, color) {
+            const bonus = document.createElement('div');
+            bonus.className = 'bonus-text';
+            bonus.innerText = text;
+            bonus.style.color = color;
+            grid.appendChild(bonus);
+            setTimeout(() => bonus.remove(), 800);
+        }
+
+        function startGame() {
+            score = 0; timeLeft = 10; expectedNum = 1;
+            scoreDisplay.innerText = score;
+            timerDisplay.innerText = timeLeft;
+            shareBtn.style.display = 'none';
+            startBtn.innerText = "Restart 🔄";
+            
+            document.querySelectorAll('.milestone-item').forEach(m => m.classList.remove('reached'));
+            
+            clearInterval(timerInterval);
+            timerInterval = setInterval(updateTimer, 1000);
+            renderGrid();
+        }
+
+        function updateTimer() {
+            timeLeft--;
+            timerDisplay.innerText = timeLeft;
+            if (timeLeft <= 0) {
+                clearInterval(timerInterval);
+                playSound(200); 
+                
+                let rank = "Beginner";
+                if(score >= 30) rank = "Galactic King 👑";
+                else if(score >= 20) rank = "Cosmic Master 🚀";
+                else if(score >= 10) rank = "Space Cadet ⭐";
+
+                grid.innerHTML = `<div style="grid-column: span 3;"><h2>Mission Over!</h2><p>Rank: <b>${rank}</b></p></div>`;
+                
+                if (score > highScore) {
+                    highScore = score;
+                    localStorage.setItem('cosmicHighScore', highScore);
+                    highScoreDisplay.innerText = highScore;
+                }
+                shareBtn.style.display = 'inline-block';
+            }
+        }
+
+        function renderGrid() {
+            grid.innerHTML = '';
+            let nums = [];
+            for(let i=0; i<9; i++) nums.push(expectedNum + i);
+            nums.sort(() => Math.random() - 0.5);
+            
+            nums.forEach(num => {
+                const div = document.createElement('div');
+                div.className = 'box';
+                div.innerText = num;
+                div.addEventListener('click', () => checkClick(num));
+                grid.appendChild(div);
+            });
+        }
+
+        function checkClick(num) {
+            if (timeLeft > 0) {
+                if (num === expectedNum) {
+                    score++;
+                    expectedNum++;
+                    
+                    if(score >= 10) document.getElementById('m1').classList.add('reached');
+                    if(score >= 20) document.getElementById('m2').classList.add('reached');
+                    if(score >= 30) document.getElementById('m3').classList.add('reached');
+
+                    if (score % 5 === 0) {
+                        timeLeft += 2;
+                        showBonusEffect("+2s Bonus!", "#22c55e");
+                        playSound(1000);
+                    } else {
+                        playSound(800);
+                    }
+                    
+                    scoreDisplay.innerText = score;
+                    timerDisplay.innerText = timeLeft;
+                    renderGrid();
+                } else {
+                    timeLeft = Math.max(0, timeLeft - 1);
+                    showBonusEffect("-1s!", "#f43f5e");
+                    timerDisplay.innerText = timeLeft;
+                    playSound(150);
+                }
+            }
+        }
+
+        function shareScore() {
+            let rank = score >= 20 ? "Cosmic Master 🚀" : "Astronaut 🛰️";
+            const msg = `Ennoda High Score Cosmic Grid Master-la ${score}! Ennoda Rank: ${rank}. Mudinja beat panni paaru!`;
+            const url = `https://wa.me/?text=${encodeURIComponent(msg)}`;
+            window.open(url, '_blank');
+        }
+    </script>
+</body>
+</html>
